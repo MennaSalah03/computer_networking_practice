@@ -1,0 +1,6 @@
+# Ignore all files in the root
+*
+# But do not ignore files with extensions (like .c, .h, .md)
+!*.*
+# Do not ignore directories
+!*/
