@@ -11,8 +11,9 @@
 
 #define INVALID_SOCKET -1
 #define SOCKET_ERROR -1
+#define USER_INPUT_ERROR -1
 
-#define PORT 8000
+#define PORT 8000 // recommended was above 5000
 #define SERVER_IP "127.0.0.1" 
 #define BUFFER_SIZE 1024
 
@@ -21,14 +22,19 @@ int main(int argc, char ** argv)
 {
     const char * client_msg = "Client of Menna";
     int user_int = 1;
+
+    struct sockaddr_in serv_addr;
+    serv_addr.sin_family = AF_INET;
+    serv_addr.sin_port = htons(PORT);
+
     // take the integer input
     scanf ("%d", &user_int);
     if (user_int < 1 || user_int > 100)
     {
-        exit(-1);
+        fprintf(stderr, "Input wasn't in the 1 - 100 integer range: %d\n", errno);
+        exit(USER_INPUT_ERROR);
     }
     // Create the TCP socket for client
-    struct sockaddr_in serv_addr;
     int client_socket_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (client_socket_fd == SOCKET_ERROR)
     {
@@ -36,12 +42,19 @@ int main(int argc, char ** argv)
         exit(EXIT_FAILURE);
     }
 
-    if ( connect(client_socket_fd, (struct sockaddr *) &serv_addr, sizeof(serv_addr)) == SOCKET_ERROR)
+
+    if (inet_pton(AF_INET, SERVER_IP, &serv_addr.sin_addr) <= 0)
+    {
+        fprintf(perror, "Invalid/unsported IP Address, %d", errno);
+        exit(EXIT_FAILURE);
+    }
+    
+    if (connect(client_socket_fd, (struct sockaddr *) &serv_addr, sizeof(serv_addr)) == -1)
     {
         fprintf(stderr, "Connection failed: %d\n", errno);
         close(client_socket_fd);
     }
-    printf("Connection is established with %s at port %d", SERVER_IP, PORT);
+    printf("Connection is established at %s, port %d", SERVER_IP, PORT);
 
     // sending data:
     send(client_socket_fd, client_msg, (int)strlen(client_msg) , 0);
