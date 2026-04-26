@@ -22,7 +22,7 @@ int main(int argc, char ** argv)
 {
     const char * client_msg = "Client of Menna";
     int user_int = 1;
-
+    char buffer[BUFFER_SIZE] = {0};
     struct sockaddr_in serv_addr;
     serv_addr.sin_family = AF_INET;
     serv_addr.sin_port = htons(PORT);
@@ -32,7 +32,7 @@ int main(int argc, char ** argv)
     if (user_int < 1 || user_int > 100)
     {
         fprintf(stderr, "Input wasn't in the 1 - 100 integer range: %d\n", errno);
-        exit(USER_INPUT_ERROR);
+        exit(EXIT_FAILURE);
     }
     // Create the TCP socket for client
     int client_socket_fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -45,7 +45,8 @@ int main(int argc, char ** argv)
 
     if (inet_pton(AF_INET, SERVER_IP, &serv_addr.sin_addr) <= 0)
     {
-        fprintf(perror, "Invalid/unsported IP Address, %d", errno);
+        fprintf(stderr, "Invalid/unsported IP Address, %d", errno);
+        close(client_socket_fd);
         exit(EXIT_FAILURE);
     }
     
@@ -53,17 +54,27 @@ int main(int argc, char ** argv)
     {
         fprintf(stderr, "Connection failed: %d\n", errno);
         close(client_socket_fd);
+        exit(EXIT_FAILURE);
     }
     printf("Connection is established at %s, port %d", SERVER_IP, PORT);
 
     // sending data:
     send(client_socket_fd, client_msg, (int)strlen(client_msg) , 0);
 
-    send(client_socket_fd, "\n", 1, 0); // delimiter
+    //send(client_socket_fd, "\n", 1, 0); // delimiter
 
-    send(client_socket_fd, user_int, 1, 0);
 
-    int close(client_socket_fd);
+    int valread = recv(client_socket_fd, buffer, BUFFER_SIZE - 1, 0);
+
+    if (valread > 0) {
+        buffer[valread] = '\0';
+        printf("Received echo: %s\n", buffer);
+    } else if (valread == 0) {
+        printf("Server closed the connection.\n");
+    } else {
+        fprintf(stderr, "recv failed: %d\n", errno);
+    }
+    close(client_socket_fd);
     printf("Client socket closed.\n");
 
     return 0;
