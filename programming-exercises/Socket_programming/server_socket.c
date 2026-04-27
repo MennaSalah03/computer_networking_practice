@@ -77,7 +77,8 @@ int main()
         printf("Echoed back: %s\n", buffer);
     } else if (valread == 0) {
         printf("Client disconnected.\n");
-    } else {
+    } else
+    {
         fprintf(stderr, "recv failed with error: %d\n", errno);
     }
 
