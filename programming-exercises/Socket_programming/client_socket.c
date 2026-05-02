@@ -7,6 +7,8 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <errno.h>
+#include <stdbool.h>
+#include <ctype.h>
 
 
 #define INVALID_SOCKET -1
@@ -16,13 +18,11 @@
 #define PORT 8000 // recommended was above 5000
 #define SERVER_IP "127.0.0.1" 
 #define BUFFER_SIZE 1024
-
+#define INPUT_BUFFER 32
 
 int main(int argc, char ** argv)
 {
     const char * client_msg = "Menna";
-    int user_int = 1;
-    char buffer[BUFFER_SIZE] = {0};
     struct sockaddr_in serv_addr;
     serv_addr.sin_family = AF_INET;
     serv_addr.sin_port = htons(PORT);
@@ -35,7 +35,6 @@ int main(int argc, char ** argv)
         fprintf(stderr, "Socket creation failed: %d\n", errno);
         exit(EXIT_FAILURE);
     }
-
 
     if (inet_pton(AF_INET, SERVER_IP, &serv_addr.sin_addr) <= 0)
     {
@@ -52,35 +51,51 @@ int main(int argc, char ** argv)
     }
     printf("Connection is established at %s, port %d\n", SERVER_IP, PORT);
 
-    // sending data:
-    send(client_socket_fd, client_msg, (int)strlen(client_msg) , 0);
-
-    send(client_socket_fd, "\n", 1, 0); // delimiter
+    // sending initial data after connection establishment (client name):
+    send(client_socket_fd, client_msg, sizeof(client_msg) , 0);
 
     while(1)
     {
-        printf("Client:\n");
-        scanf("%d", &user_int);
-        uint32_t network_int = htonl(user_int);
-        int valread = recv(client_socket_fd, buffer, BUFFER_SIZE - 1, 0);
+        int32_t server_response;
+        puts("Client:\n");
+        char user_int[INPUT_BUFFER];
+        int32_t exit_signal = htonl(-1);
 
-        send(client_socket_fd, &network_int, sizeof(network_int), 0);
+        if (!fgets(user_int, INPUT_BUFFER, stdin)) break;
+        user_int[strcspn(user_int, "\n")] = 0;
 
-        if (valread > 0) {
-            buffer[valread] = '\0';
-            printf("Received echo: %s\n", buffer);
-            if (strcmp(buffer, "quit") == 0 || strcmp(buffer, "exit") == 0)
+        if (strcmp(user_int, "quit") == 0 || strcmp(user_int, "exit") == 0)
+        {
+            printf("Connection ending...\n");
+            send(client_socket_fd, &exit_signal, sizeof(exit_signal), 0);
+            break;
+        }
+        bool valid_input = true;
+        for (int i = 0; i < strlen(user_int); i++)
+        {
+            if (!isdigit(user_int[i]) && user_int[i] != '-')
             {
-                printf("Request for connection to end has been accepted...\n");
+                printf("Invalid input. Try again.\n");
+                valid_input = false;
                 break;
             }
-        } else if (valread == 0)
+            if (valid_input == false) continue; // the input isn't a valid integer
+        }
+
+        uint32_t network_int = htonl(atoi(user_int));
+        send(client_socket_fd, &network_int, sizeof(network_int), 0);
+
+        int valread = recv(client_socket_fd, &server_response, BUFFER_SIZE - 1, 0);
+
+        if (valread > 0)
         {
-            printf("Server closed the connection.\n");
+            int32_t host_response = ntohl(server_response);
+            printf("Server calculated sum: %d\n", host_response);
         }
         else
         {
-            fprintf(stderr, "recv failed: %d\n", errno);
+            fprintf(stderr, "closed connection: %d\n", errno);
+            break;
         }
     }
     close(client_socket_fd);

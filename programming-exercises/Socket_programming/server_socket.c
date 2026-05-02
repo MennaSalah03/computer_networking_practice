@@ -13,6 +13,7 @@
 #define SOCKET_ERROR -1
 #define USER_INPUT_ERROR -1
 #define BACKLOG 5
+#define EXIT_SIGNAL -1
 
 #define PORT 8000 // recommended was above 5000
 #define BUFFER_SIZE 1024
@@ -23,11 +24,9 @@ int main()
     address.sin_family = AF_INET;
     address.sin_addr.s_addr = INADDR_ANY;
     address.sin_port = htons(PORT);
-
+    printf("%u", address.sin_port);
     int addrlen = sizeof(address);
-    int rand_integer = (rand() % (100 - 1 + 1)) + 1;
 
-    char buffer[BUFFER_SIZE] = {0};
     int valread;
     int new_connection_sock; // for the accepted connection
     int server_socket_fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -65,24 +64,40 @@ int main()
         close(server_socket_fd);
         exit(EXIT_FAILURE);
     }
-    printf("Connection has been established from %s:%d\n", inet_ntoa(address.sin_addr), ntohs(address.sin_port));
+    printf("Connection has been established from %s: %u\n", inet_ntoa(address.sin_addr), ntohs(address.sin_port));
 
-    valread = recv(new_connection_sock, buffer, BUFFER_SIZE - 1, 0);
+    // First Message from client.
+    char client_message[BUFFER_SIZE];
+    recv(new_connection_sock, &client_message, BUFFER_SIZE, 0);
+    printf("Server of %s\n", client_message);
 
-    if (valread > 0) {
-        buffer[valread] = '\0'; 
-        printf("Received message: %s\n", buffer);
-
-        send(new_connection_sock, buffer, strlen(buffer), 0);
-        printf("Echoed back: %s\n", buffer);
-    } else if (valread == 0) {
-        printf("Client disconnected.\n");
-    } else
+    while (1)
     {
-        fprintf(stderr, "recv failed with error: %d\n", errno);
-    }
+        puts("Server:\n");
+        int32_t buffer;
+        int rand_integer = (rand() % (100 - 1 + 1)) + 1;
+        valread = recv(new_connection_sock, &buffer, sizeof(buffer), 0);
 
-    close(server_socket_fd);
+        if (valread > 0)
+        {
+            int32_t host_int = ntohl(buffer);
+            int32_t sum = host_int + rand_integer;
+            printf("Received message: %d\n", host_int);
+            printf("Adding %d + %d = %d\n", host_int, rand_integer, sum);
+            int32_t network_sum = htonl(sum);
+            send(new_connection_sock, &network_sum, sizeof(network_sum), 0);
+        }
+        else if (valread == 0)
+        {
+            printf("Client disconnected.\n");
+            break;
+        }
+        else
+        {
+            fprintf(stderr, "recv failed with error: %d\n", errno);
+        }
+    }
     close(new_connection_sock);
+    close(server_socket_fd);
     return 0;
 }
