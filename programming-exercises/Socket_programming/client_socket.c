@@ -73,7 +73,8 @@ int main(int argc, char ** argv)
         bool valid_input = true;
         for (int i = 0; i < strlen(user_int); i++)
         {
-            if (!isdigit(user_int[i]) && user_int[i] != '-')
+            //check that the string input is all digits
+            if (!isdigit(user_int[i]))
             {
                 printf("Invalid input. Try again.\n");
                 valid_input = false;
@@ -94,7 +95,7 @@ int main(int argc, char ** argv)
         }
         else
         {
-            fprintf(stderr, "closed connection: %d\n", errno);
+            printf("closing connection...\n");
             break;
         }
     }
